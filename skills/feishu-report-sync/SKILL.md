@@ -90,7 +90,9 @@ description: Use this skill when the user asks to organize Douyin Compass / Qian
    - 可从成交分析页中的“收支投放分析”入口进入，或直接打开：
      `https://compass.jinritemai.com/shop/settlement-analysis`
    - 使用上方“收支分析”区域，不是下方“投放分析”区域。
-   - 选择“近30天”。
+   - 不需要切换到“近30天”；保持页面默认日期范围下载即可。当前页面默认通常是近7天，这对同步足够。
+   - 原因：收支分析主要用于读取当前月的 `自然成交金额` 和后端 `直播投放金额` 参考值；历史月回刷只更新退款字段，不需要收支分析数据。
+   - 只有当默认日期范围没有覆盖本次需要写入的当前月日期时，才手动调整日期范围。
    - 点击右上角“下载明细”下载。
    - 下载文件通常命名为：
      `抖音电商罗盘-收支分析-YYYYMMDD-YYYYMMDD.xlsx`
@@ -149,6 +151,7 @@ description: Use this skill when the user asks to organize Douyin Compass / Qian
 
 - 自然成交金额：`经营类型=全店`、`载体类型=全部`、`推广时间段=非投放时间段` 的 `结算金额`
 - 后端直播投放参考值：`经营类型=全店`、`载体类型=直播`、`推广时间段=不限` 的 `投放消耗（店铺被投）`
+- 收支分析只需要覆盖当前月待全量写入的日期。跨月近30天刷新时，历史月只回刷退款字段，收支分析缺少历史月日期不应阻塞同步。
 
 从 `巨量千川` 的 `Sheet1` 工作表读取：
 
@@ -287,6 +290,7 @@ Use this rule when the user says they downloaded "near 30 days" / "近30天" rep
    - Historical-month rows, such as May rows in a `20260503-20260601` report, update refund-related fields only: `退款金额`, `直播退款金额`, `视频退款金额`.
    - Current-month rows, such as June rows, write the full daily fields into the current-month tables.
    - Never write June rows into May tables just because the source file spans May and June.
+   - Settlement reports do not need to span the full near-30-day transaction range. They only need to cover current-month rows that require `自然成交金额` and backend live-spend reference values; the default near-7-day settlement download is normally enough.
 3. Use `成交退款金额(支付时间)` as the refund source for all projects and carriers. Do not use `退款金额(支付时间)` or refund-time columns.
 4. Current-month targets:
    - Tea Vitality June: `tblrBEUcKt49L5Kp` (`6月销售日报`), with `tblHCZkqoJqUy3jq` (`6月销售合计`) calculating totals.
