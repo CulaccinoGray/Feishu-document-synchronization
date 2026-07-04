@@ -10,7 +10,23 @@ description: Use this skill when the user asks to organize Douyin Compass / Qian
 - 茶活力：`C:\Users\blind\Desktop\数据报表\茶活力报表`
 - 伊利蛋白粉：`C:\Users\blind\Desktop\数据报表\伊利蛋白粉`
 
-优先复用仓库 `C:\Users\blind\Documents\飞书文档自动同步` 中已有的 Python 读表和 Feishu OpenAPI 代码。涉及飞书多维表格操作时，可参考 `lark-base`，但本流程通常直接调用 Feishu OpenAPI 更稳定。
+优先复用本仓库的 `scripts/report_sync.py`。它会统一完成本地 Excel 分类、payload 计算、按日期 upsert、可选公式修复和摘要输出，默认 dry-run，不会写飞书；只有用户确认或明确要求同步时才加 `--apply`。
+
+常用命令：
+
+```bash
+python scripts/report_sync.py --project protein --month 2026-07 --dates 2026-07-01:2026-07-03 --fix-formulas
+python scripts/report_sync.py --project protein --month 2026-07 --dates 2026-07-01:2026-07-03 --fix-formulas --apply
+python scripts/report_sync.py --project tea --month 2026-07 --dates 2026-07-01:2026-07-03 --fix-formulas --apply
+```
+
+若在 Codex 桌面环境中运行，优先使用 bundled Python：
+
+```bash
+/Users/roy/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 scripts/report_sync.py ...
+```
+
+涉及飞书多维表格手工操作时，可参考 `lark-base`；但常规同步不要再把大段 `table-get` / `record-list` JSON 搬进对话，先跑脚本 dry-run 摘要。
 
 ## 固定飞书目标
 
@@ -31,14 +47,23 @@ description: Use this skill when the user asks to organize Douyin Compass / Qian
 - `tbl1kMEIxBUQWJ23`: `6月专卖店月度合计`
 - `tblmS1ucHt1Yub9n`: `6月旗舰店月度合计`
 - `tbloHmOYKhNalL9z`: `6月销售月度合计`
+- `tblDxx8kczymwJwI`: `7月专卖店销售日报`
+- `tblH2rR2cbwe03Sg`: `7月旗舰店销售日报`
+- `tbln0drSuewTRyFU`: `7月每日销售合计`
+- `tbl73wlYDPyuJ0i9`: `7月专卖店月度合计`
+- `tblJpSXwFLvY08Sm`: `7月旗舰店月度合计`
+- `tblkSkNdNsmyQEx5`: `7月销售月度合计`
 
 茶活力 Base：
 
-- Base token: `EgGew9DaDiezVnkRu86c0n9rnDh`
+- Wiki token: `EgGew9DaDiezVnkRu86c0n9rnDh`
+- Base token: `JGxLbPzsCahGWVsj9eOcSYZBnHh`
 - `tblNvWrqiBJ7TS8L`: `5月销售日报`
 - `tblKXGrD83DHZXob`: `5月销售合计`
 - `tblrBEUcKt49L5Kp`: `6月销售日报`
 - `tblHCZkqoJqUy3jq`: `6月销售合计`
+- `tblZXwlJHHf30Hbw`: `7月销售日报`
+- `tbl1rnslu6TLqVFl`: `7月销售合计`
 
 如果用户临时提供新链接，先从 URL 解析 `base token`、`table id`、`view id`，再用当前应用测试访问权限。不要假设旧应用一定有权限。
 
@@ -46,6 +71,7 @@ description: Use this skill when the user asks to organize Douyin Compass / Qian
 
 常见下载目录：
 
+- macOS 当前工作目录：`/Users/roy/Desktop/店铺数据报表`
 - `E:\下载`
 - `C:\Users\blind\Downloads`
 
@@ -163,6 +189,25 @@ description: Use this skill when the user asks to organize Douyin Compass / Qian
 
 ## 写入行为
 
+### 脚本优先流程
+
+1. 先 dry-run：
+   ```bash
+   python scripts/report_sync.py --project protein --month 2026-07 --dates 2026-07-01:2026-07-03 --fix-formulas
+   ```
+2. 检查摘要中的文件分类、目标表、计划写入日期和公式更新数。
+3. 用户确认或已明确要求同步时，加 `--apply` 真写入。
+4. 写入后只报告摘要；需要排查时再用 `lark-cli base +record-list --field-id ... --jq ...` 做小范围校验。
+
+脚本参数：
+
+- `--project protein`：同步蛋白粉专卖店、旗舰店、每日合计。
+- `--project tea`：同步茶活力销售日报，并可修销售合计公式。
+- `--month YYYY-MM`：目标月份，必须在脚本配置中存在。
+- `--dates`：支持单日、逗号列表和范围，如 `2026-06-29,2026-06-30` 或 `2026-07-01:2026-07-03`。
+- `--fix-formulas`：修复从上月复制来的合计公式引用。
+- `--apply`：实际写入；不加则只 dry-run。
+
 蛋白粉：
 
 - 专卖店和旗舰店销售日报按 `日期` upsert。
@@ -233,6 +278,7 @@ Feishu Date 字段写入时使用 UTC 零点毫秒时间戳，例如 `YYYYMMDD -
 
 同步后必须检查：
 
+- 优先用 `scripts/report_sync.py` 的 dry-run/apply 摘要确认文件分类和写入数量，避免在对话里输出整张表。
 - 本地最新文件日期范围是否到目标日期，例如 `20260501-20260531`。
 - 月初同步时，确认目标表名与本地报表月份一致，例如 6 月报表必须写入 `6月销售日报`，不能写入 `5月销售日报`。
 - 新建当月套表后，检查日报表和合计表公式中没有残留上月表 ID。
